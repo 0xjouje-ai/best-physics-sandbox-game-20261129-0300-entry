@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Wreckyard — a physics sandbox game</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #22303e;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #22303e; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+    background: #22303e; color: #f2f7fb; flex-wrap: nowrap; }
+  header h1 { margin: 0; font-size: 19px; letter-spacing: 1px; white-space: nowrap; }
+  header h1 span { color: #f5c542; }
+  #challenge-name { font-weight: 700; font-size: 14px; color: #ffd94a; white-space: nowrap; }
+  #objective { font-size: 12px; color: #c8d8e6; flex: 1; min-width: 110px; }
+  .stat { font-size: 12px; font-weight: 600; background: #31445a; padding: 4px 8px;
+    border-radius: 999px; white-space: nowrap; }
+  select, header button { font: inherit; font-size: 12px; font-weight: 600; color: #f2f7fb;
+    background: #31445a; border: 1px solid #4a6178; border-radius: 8px; padding: 5px 8px;
+    cursor: pointer; white-space: nowrap; }
+  select:hover, header button:hover { background: #3d556f; }
+  #stage { position: relative; flex: 1; min-height: 0; background: #7ec8f2; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; cursor: crosshair; }
+  #hint { position: absolute; left: 12px; top: 10px; background: rgba(34,48,62,0.82); color: #fff;
+    font-size: 13px; padding: 6px 12px; border-radius: 999px; pointer-events: none; max-width: 70%; }
+  #toolbar { display: flex; gap: 8px; padding: 10px 14px; background: #22303e;
+    align-items: center; flex-wrap: wrap; }
+  #toolbar button { font: inherit; font-size: 14px; font-weight: 700; color: #22303e;
+    background: #e8eef4; border: 2px solid transparent; border-radius: 10px;
+    padding: 9px 13px; cursor: pointer; }
+  #toolbar button:hover { background: #fff; }
+  #toolbar button.active { background: #f5c542; border-color: #fff; }
+  #toolbar button .key { display: inline-block; background: #22303e; color: #fff;
+    font-size: 11px; border-radius: 4px; padding: 1px 5px; margin-right: 5px; }
+  #toolbar .spacer { flex: 1; }
+  #toolbar .tip { color: #9db4c8; font-size: 12px; }
+  #help { position: absolute; right: 12px; top: 10px; width: 300px; background: rgba(255,255,255,0.97);
+    border-radius: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.55;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.35); display: none; z-index: 5; }
+  #help.open { display: block; }
+  #help h2 { margin: 0 0 6px; font-size: 16px; }
+  #help kbd { background: #22303e; color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+  #win-banner { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%) scale(0.9);
+    background: #fff; border-radius: 16px; padding: 22px 30px; text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.4); opacity: 0; pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s; z-index: 6; max-width: 420px; }
+  #win-banner.show { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+  #win-banner h2 { margin: 0 0 4px; font-size: 24px; }
+  #win-stars { font-size: 30px; color: #f5a623; letter-spacing: 4px; margin: 4px 0; }
+  #win-text { margin: 4px 0 14px; font-size: 14px; color: #44566b; }
+  #win-banner button { font: inherit; font-weight: 700; border: none; border-radius: 10px;
+    padding: 10px 16px; cursor: pointer; margin: 0 4px; }
+  #win-again { background: #f5c542; color: #22303e; }
+  #win-replay { background: #e8eef4; color: #22303e; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>WRECK<span>YARD</span></h1>
+    <select id="challenge-select" aria-label="Challenge"></select>
+    <span id="challenge-name">Gap Bridge</span>
+    <span id="objective"></span>
+    <span class="stat" id="scrap">0 scrap</span>
+    <span class="stat" id="parts">0 parts</span>
+    <span class="stat" id="timer">0.0s</span>
+    <button id="pause-btn" type="button">⏸ Pause</button>
+    <button id="gravity-btn" type="button">Gravity: on</button>
+    <button id="sound-btn" type="button">🔊 Sound</button>
+    <button id="help-btn" type="button">? Help</button>
+  </header>
+  <div id="stage">
+    <canvas id="game" aria-label="Wreckyard physics sandbox: build structures from beams, balls, wheels and ropes, then test them against gravity"></canvas>
+    <div id="hint">Drag to lay a beam — ends snap to nearby joints</div>
+    <div id="help">
+      <h2>How to play</h2>
+      <p><b>Build</b> with the toolbar (keys <kbd>1</kbd>–<kbd>9</kbd>): beams and planks snap to
+      nearby joints, so triangulate for strength. A beam glows red before it snaps.</p>
+      <p><b>Test</b> your build against gravity, then <b>break</b> it with the wrecking ball or a
+      bomb (<kbd>7</kbd>) and build it better.</p>
+      <p><kbd>Space</kbd> pause &nbsp; <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> clear &nbsp;
+      <kbd>G</kbd> gravity &nbsp; <kbd>N</kbd> next challenge &nbsp; <kbd>M</kbd> mute</p>
+      <p>Win a challenge to earn stars — fewer parts means more stars.</p>
+    </div>
+    <div id="win-banner">
+      <h2>Challenge complete!</h2>
+      <div id="win-stars">★★★</div>
+      <p id="win-text"></p>
+      <button id="win-again" type="button">Next challenge</button>
+      <button id="win-replay" type="button">Replay</button>
+    </div>
+  </div>
+  <div id="toolbar"></div>
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
